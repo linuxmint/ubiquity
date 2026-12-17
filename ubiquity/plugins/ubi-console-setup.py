@@ -588,101 +588,27 @@ class Page(plugin.Plugin):
     def adjust_keyboard(self, model, layout, variant, options):
         """Apply any necessary tweaks to the supplied model, layout, variant,
         and options."""
-
-        if layout in ('am', 'ara', 'ben', 'bd', 'bg', 'bt', 'by', 'deva', 'ge',
-                      'gh', 'gr', 'guj', 'guru', 'il', 'in', 'ir', 'iku',
-                      'kan', 'kh', 'kz', 'la', 'lao', 'lk', 'mk', 'mm', 'mn',
-                      'mv', 'mal', 'ori', 'pk', 'ru', 'scc', 'sy', 'syr',
-                      'tel', 'th', 'tj', 'tam', 'ua', 'uz'):
-            latin = False
-            real_layout = 'us,%s' % layout
-        elif layout == 'jp':
-            if variant in ('106', 'common', 'OADG109A', 'nicola_f_bs', ''):
-                latin = True
-                real_layout = layout
-            else:
-                latin = False
-                real_layout = 'jp,jp'
-        elif layout == 'lt':
-            latin = False
-            real_layout = 'lt,lt'
-        elif layout == 'me':
-            if variant == 'basic' or variant.startswith('latin'):
-                latin = True
-                real_layout = layout
-            else:
-                latin = False
-                real_layout = 'me,me'
-        elif layout == 'rs':
-            if variant == 'basic' or variant.startswith('latin'):
-                latin = True
-                real_layout = layout
-            else:
-                latin = False
-                real_layout = 'rs,rs'
-        else:
-            latin = True
-            real_layout = layout
-
-        if latin:
-            real_variant = variant
-        elif real_layout == 'jp,jp':
-            real_variant = '106,%s' % variant
-        elif real_layout == 'lt,lt':
-            if variant == 'us':
-                real_variant = 'us,'
-            else:
-                real_variant = '%s,us' % variant
-        elif real_layout == 'me,me':
-            if variant == 'cyrillicyz':
-                real_variant = 'latinyz,%s' % variant
-            elif variant == 'cyrillicalternatequotes':
-                real_variant = 'latinalternatequotes,%s' % variant
-            else:
-                real_variant = 'basic,%s' % variant
-        elif real_layout == 'rs,rs':
-            if variant == 'yz':
-                real_variant = 'latinyz,%s' % variant
-            elif variant == 'alternatequotes':
-                real_variant = 'latinalternatequotes,%s' % variant
-            else:
-                real_variant = 'latin,%s' % variant
-        else:
-            real_variant = ',%s' % variant
-
+        # Логика настройки раскладки клавиатуры
+        real_layout = 'us,%s' % layout if layout in ('am', 'ara', 'ben', 'bd', 'bg', 'bt', 'by', 'deva', 'ge', 'gh', 'gr', 'guj', 'guru', 'il', 'in', 'ir', 'iku', 'kan', 'kg', 'kh', 'kz', 'la', 'lao', 'lk', 'mk', 'mm', 'mn', 'mv', 'mal', 'np', 'ori', 'pk', 'ru', 'scc', 'sy', 'syr', 'tel', 'th', 'tj', 'tam', 'ua') or (layout == 'uz' and variant == 'cyr') else layout
+        latin = layout not in ('am', 'ara', 'ben', 'bd', 'bg', 'bt', 'by', 'deva', 'ge', 'gh', 'gr', 'guj', 'guru', 'il', 'in', 'ir', 'iku', 'kan', 'kg', 'kh', 'kz', 'la', 'lao', 'lk', 'mk', 'mm', 'mn', 'mv', 'mal', 'np', 'ori', 'pk', 'ru', 'scc', 'sy', 'syr', 'tel', 'th', 'tj', 'tam', 'ua') and not (layout == 'uz' and variant == 'cyr')
+        
+        real_variant = variant if latin else (',%s' % variant)
         real_options = [opt for opt in options if not opt.startswith('lv3:')]
         if not latin:
             toggle = re.compile(r'^grp:.*toggle$')
-            real_options = [
-                opt for opt in real_options if not toggle.match(opt)]
-            # TODO cjwatson 2006-09-07: honour crazy preseeding; probably
-            # not quite right, especially for Apples which may need a level
-            # 3 shift
+            real_options = [opt for opt in real_options if not toggle.match(opt)]
             real_options.append('grp:alt_shift_toggle')
         if layout != 'us':
             real_options.append('lv3:ralt_switch')
 
         real_model = model
-        if model == 'pc105':
-            if real_layout == 'br':
-                real_model = 'abnt2'
-            elif real_layout == 'jp':
-                real_model = 'jp106'
-
         return (real_model, real_layout, real_variant, real_options)
 
     def get_locale(self):
         return self._locale
 
-    NON_LATIN_LAYOUTS = {
-        'am', 'ara', 'bd', 'bg', 'bt', 'by', 'ge', 'gr', 'il', 'in', 'ir',
-        'kg', 'kh', 'kz', 'la', 'lk', 'mk', 'mm', 'mn', 'mv', 'np', 'pk',
-        'ru', 'sy', 'th', 'tj', 'ua', 'uz'
-    }
-
     def apply_keyboard(self, layout_name, variant_name):
         model = self.db.get('keyboard-configuration/modelcode')
-
         ret = self.get_locale()
         try:
             layout = keyboard_names.layout_id(ret, layout_name)
@@ -691,33 +617,18 @@ class Page(plugin.Plugin):
             return
 
         if not keyboard_names.has_variants(ret, layout):
-            self.debug("No known variants for layout '%s'" % layout)
             variant = ''
         else:
             try:
-                variant = keyboard_names.variant_id(
-                    ret, layout, variant_name)
+                variant = keyboard_names.variant_id(ret, layout, variant_name)
             except KeyError:
-                self.debug("Unknown keyboard variant '%s' for layout '%s'" %
-                           (variant_name, layout_name))
+                self.debug("Unknown keyboard variant '%s' for layout '%s'" % (variant_name, layout_name))
                 return
 
-        (model, layout, variant, options) = \
-            self.adjust_keyboard(model, layout, variant, [])
-
-        if layout and ',' not in layout and layout in self.NON_LATIN_LAYOUTS:
-            layout = "us,%s" % layout
-            if variant != '':
-                variant = ",%s" % variant
-            options = list(options) if options else []
-            if not any(opt.startswith("grp:") for opt in options):
-                options.append("grp:alt_shift_toggle")
-
+        (model, layout, variant, options) = self.adjust_keyboard(model, layout, variant, [])
         self.set_gnome_keyboard_layout(layout, variant)
-        self.debug("Setting keyboard layout: %s %s %s %s" %
-                   (model, layout, variant, options))
+        self.debug("Setting keyboard layout: %s %s %s %s" % (model, layout, variant, options))
         self.apply_real_keyboard(model, layout, variant, options)
-        
 
     @staticmethod
     def get_gnome_input_sources():

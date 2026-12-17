@@ -674,6 +674,12 @@ class Page(plugin.Plugin):
     def get_locale(self):
         return self._locale
 
+    NON_LATIN_LAYOUTS = {
+        'am', 'ara', 'bd', 'bg', 'bt', 'by', 'ge', 'gr', 'il', 'in', 'ir',
+        'kg', 'kh', 'kz', 'la', 'lk', 'mk', 'mm', 'mn', 'mv', 'np', 'pk',
+        'ru', 'sy', 'th', 'tj', 'ua', 'uz'
+    }
+
     def apply_keyboard(self, layout_name, variant_name):
         model = self.db.get('keyboard-configuration/modelcode')
 
@@ -698,10 +704,20 @@ class Page(plugin.Plugin):
 
         (model, layout, variant, options) = \
             self.adjust_keyboard(model, layout, variant, [])
+
+        if layout and ',' not in layout and layout in self.NON_LATIN_LAYOUTS:
+            layout = "us,%s" % layout
+            if variant != '':
+                variant = ",%s" % variant
+            options = list(options) if options else []
+            if not any(opt.startswith("grp:") for opt in options):
+                options.append("grp:alt_shift_toggle")
+
         self.set_gnome_keyboard_layout(layout, variant)
         self.debug("Setting keyboard layout: %s %s %s %s" %
                    (model, layout, variant, options))
         self.apply_real_keyboard(model, layout, variant, options)
+        
 
     @staticmethod
     def get_gnome_input_sources():
